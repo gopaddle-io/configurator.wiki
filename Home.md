@@ -12,7 +12,7 @@ ConfigMaps are Kubernetes resources that are used to store application configura
 
 Here is an example of how ConfigMaps are defined and referenced inside a deployment specification.
 
-[Example of defining and using ConfigMaps inside deployment specifications](https://i1.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmaps.png?resize=1024%2C478&ssl=1)
+![Example of defining and using ConfigMaps inside deployment specifications](https://i1.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmaps.png?resize=500%2C478&ssl=1)
 
 ## Hidden challenges of ConfigMaps
 Some of the challenges with ConfigMaps are realized as soon as they are mounted inside the container. But some are unearthered only during maintenance. Following are some challenges we have observed :
@@ -27,7 +27,7 @@ The last two issues are the resultant of the mutable nature of ConfigMaps.
 ## ConfigMaps are mutable
 ConfigMaps are mutable ie., they can be edited. Every time a change is made, it is the same ConfigMap that gets updated. There are no revisions. Let me illustrate this with an example.
 
-![Versioning ConfigMaps](https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/config-non-immutable.png?resize=1024%2C570&ssl=1)
+![Versioning ConfigMaps](https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/config-non-immutable.png?resize=500%2C570&ssl=1)
 
 In the above example, when the contents of the ConfigMap version 1 is updated, it creates a new ConfigMap version 2. When the deployment specification is updated with ConfigMap version 2, it automatically triggers a rolling update and creates a new deployment version. When the deployment is rolled back, the rolled back version will reference ConfigMap v1. Thus ConfigMaps and deployments go hand in hand.
 
@@ -47,7 +47,7 @@ When a new CustomConfigMap or a CustomSecret resource is created, it generates a
 
 From then on, if any change to the CustomConfigMap or CustomSecret is detected, configurator automatically updates all the deployments/statefulsets referencing the specific ConfigMap/Secret with a postfix. Configurator heavily depends on the configMapName in the CustomConfigMap and the labels in the deployment/statefulset specifications.
 
-![How it works](https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configurator-how-it-works.png?resize=2048%2C888&ssl=1)
+![How it works](https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configurator-how-it-works.png?resize=1024%2C888&ssl=1)
 
 In the above example you can see that the example-customConfigMap.yaml creates a CustomConfigMap with the configMapName as testconfig. As soon as the CustomConfigMap is created, it automatically creates a ConfigMap testconfig-sn8ya. We need to manually add this ConfigMapName testconfig and the postfix sn8ya in the deployment’s metadata.labels as testconfig: sn8ya and also use the ConfigMapName testconfig-sn8ya in the volumes section.
 
