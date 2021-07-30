@@ -1,4 +1,6 @@
-<img src="https://gopaddle-marketing.s3.ap-southeast-2.amazonaws.com/Configurator.png" width="400" style="display:block; margin-left: auto; margin-right: auto;">
+# ![](assets/configurator.png) 
+
+[![license](https://img.shields.io/github/license/stakater/reloader.svg?style=flat-square)](LICENSE)
 
 ConfigMaps and Secrets are often overlooked topics when it comes to Cloud Native Deployments. But they can add unforeseen challenges during application maintenance. Let me first introduce you to what ConfigMaps are.
 
