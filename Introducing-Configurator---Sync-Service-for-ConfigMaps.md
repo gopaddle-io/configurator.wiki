@@ -1,4 +1,4 @@
-<img src="https://gopaddle-marketing.s3.ap-southeast-2.amazonaws.com/addo-configurator.png" width="200">
+<img src="https://gopaddle-marketing.s3.ap-southeast-2.amazonaws.com/Configurator.png" width="200">
 
 ConfigMaps and Secrets are often overlooked topics when it comes to Cloud Native Deployments. But they can add unforeseen challenges during application maintenance. Let me first introduce you to what ConfigMaps are.
 
