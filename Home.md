@@ -29,16 +29,16 @@ The last two issues are the resultant of the mutable nature of ConfigMaps.
 ## ConfigMaps are mutable
 ConfigMaps are mutable ie., they can be edited. Every time a change is made, it is the same ConfigMap that gets updated. There are no revisions. Let me illustrate this with an example.
 
-<div style="display: flex; justify-content: center;">
-<img src="https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/config-non-immutable.png?resize=1024%2C570&ssl=1" height="auto" width="300">
+<div style="display: block;">
+<img src="https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/config-non-immutable.png?resize=1024%2C570&ssl=1" height="auto" width="800">
 </div>
 
 We have a ConfigMap, which is referenced in two different deployments. When you change the ConfigMap, the contents of the ConfigMap changes inside the deployments. When the deployments are rolled back, they still point to the current content of the ConfigMap. This can cause a problem when your application is expecting something but it actually sees something else. Deployments do not maintain any state regarding the ConfigMap changes.
 
 ## Workarounds
 
-<div style="display: flex; justify-content: center;">
-<img src="https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmaps-workarounds.png?resize=1536%2C549&ssl=1" height="auto" width="300">
+<div style="display: block;">
+<img src="https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmaps-workarounds.png?resize=1536%2C549&ssl=1" height="auto" width="800">
 </div>
 
 1. **Smart apps: **Applications can be designed in such a way that they constantly poll for changes in the ConfigMaps. This approach still cannot address the roll back issue.
@@ -47,8 +47,8 @@ We have a ConfigMap, which is referenced in two different deployments. When you 
 
 ## Versioning the ConfigMaps
 
-<div style="display: flex; justify-content: center;">
-<img src="https://i2.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmap-immutable.png?resize=1024%2C568&ssl=1" height="auto" width="300">
+<div style="display: block;">
+<img src="https://i2.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmap-immutable.png?resize=1024%2C568&ssl=1" height="auto" width="800">
 </div>
 
 In the above example, when the contents of the ConfigMap version 1 is updated, it creates a new ConfigMap version 2. When the deployment specification is updated with ConfigMap version 2, it automatically triggers a rolling update and creates a new deployment version. When the deployment is rolled back, the rolled back version will reference ConfigMap v1. Thus ConfigMaps and deployments go hand in hand.
@@ -71,171 +71,9 @@ When a new CustomConfigMap or a CustomSecret resource is created, it generates a
 
 From then on, if any change to the CustomConfigMap or CustomSecret is detected, configurator automatically updates all the deployments/statefulsets referencing the specific ConfigMap/Secret with a postfix. Configurator heavily depends on the configMapName in the CustomConfigMap and the labels in the deployment/statefulset specifications.
 
-<div style="display: flex; justify-content: center;">
-<img src="https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configurator-how-it-works.png?resize=1024%2C888&ssl=1" height="auto" width="300">
+<div style="display: block;">
+<img src="https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configurator-how-it-works.png?resize=2048%2C888&ssl=1" height="auto" width="800">
 </div>
-
-In the above example you can see that the example-customConfigMap.yaml creates a CustomConfigMap with the configMapName as testconfig. As soon as the CustomConfigMap is created, it automatically creates a ConfigMap testconfig-sn8ya. We need to manually add this ConfigMapName testconfig and the postfix sn8ya in the deployment’s metadata.labels as testconfig: sn8ya and also use the ConfigMapName testconfig-sn8ya in the volumes section.
-
-From now on, user does not have to manage ConfigMaps directly.
-
-
-> Any change required in the ConfigMap or Secret needs to be done through the CustomConfigMap or CustomSecret.
-
-When the CustomConfigMap is updated with the new content in the data section, it automatically generates a new ConfigMap testconfig-10jov and updates the deployment with the new ConfigMap name under the volumes and the metadata.label section.
-
-Configurator purges unused ConfigMaps and Secret every 5 mins. It scans the replicaset or controllerRevision of all the deployments and statefulsets in the namespace and checks if the metadata.label exists for the ConfigMap. If there are no references, it purges the ConfigMap version.
-
-## How to use it ?
-
-Download run the YAML files from our repository [YAML files](https://github.com/gopaddle-io/configurator/tree/main/deploy) and install them in your cluster.
-
-```
-kubectl apply -f configurator-clusterrole.yaml
-kubectl apply -f configurator-clusterrolebinding.yaml
-kubectl apply -f configurator-serviceaccount.yaml
-kubectl apply -f configurator-deployment.yaml
-```
-
-Once the configurator is deployed into the cluster, start creating CustomConfigMap or CustomSecret.
-
-example-customConfigMap.yaml
-
-```yaml
-apiVersion: "configurator.gopaddle.io/v1alpha1"
-kind: CustomConfigMap
-metadata:
- name: configtest
- namespace: test
-spec:
-  configMapName: testconfig
-  data:
-   application.properties: |
-    FOO=Bar
-```
-
-Create CustomConfigMap in cluster
-```
-Kubectl apply -f example-customConfigMap.yaml
-```
-
-List the ConfigMaps
-
-```
-kubectl get configMap -n test
-NAME               DATA   AGE
-testconfig-sn8ya   1      7s
-```
-
-Copy the ConfigMap name and add the ConfigMap name in the deployment.yaml file at the volume level and metadata label level. In metadata level split the ConfigMap name and postfix separately and add that in the label.
-
-deployment.yaml
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: busybox-deployment
-  labels:
-   testconfig: sn8ya
-    app: busybox
-spec:
-  replicas: 1
-  revisionHistoryLimit: 1
-  strategy: 
-    type: RollingUpdate
-  selector:
-    matchLabels:
-      app: busybox
-  template:
-    metadata:
-      labels:
-        app: busybox
-    spec:
-      containers:
-      - name: busybox
-        image: busybox
-        imagePullPolicy: IfNotPresent
-        command: ['sh', '-c', 'echo Container 1 is Running ; sleep 3600']
-        volumeMounts:
-        - mountPath: /test
-          name: test-config
-      volumes:
-      - name: test-config
-        configMap:
-          name: testconfig-sn8ya
-```
-
-Edit the CustomConfigMap and list the ConfigMap. You can see new ConfigMap name with a postfix.
-
-```
-Kubectl edit ccm configtest  -n test
-Kubectl list cm -n test
-NAME               DATA   AGE
-testconfig-10jov   1      10s
-testconfig-sn8ya   1      111s
-```
-
-Now check the deployment. You can see that it is updated with new ConfigMap and metadata label.
-```
-kubectl get deployment busybox-deployment -n test -o yaml
-```
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: busybox-deployment
-  labels:
-  testconfig: 10jov
-    app: busybox
-spec:
-  replicas: 1
-  revisionHistoryLimit: 1
-  strategy: 
-    type: RollingUpdate
-  selector:
-    matchLabels:
-      app: busybox
-  template:
-    metadata:
-      labels:
-        app: busybox
-    spec:
-      containers:
-      - name: busybox
-        image: busybox
-        imagePullPolicy: IfNotPresent
-        command: ['sh', '-c', 'echo Container 1 is Running ; sleep 3600']
-        volumeMounts:
-        - mountPath: /test
-          name: test-config
-      volumes:
-      - name: test-config
-        configMap:
-          name: testconfig-10jov
-```
-
-Give configurator a try and share your feedback with us. If you are interested in contributing to the project, you can reach out to us.
-In the above example, when the contents of the ConfigMap version 1 is updated, it creates a new ConfigMap version 2. When the deployment specification is updated with ConfigMap version 2, it automatically triggers a rolling update and creates a new deployment version. When the deployment is rolled back, the rolled back version will reference ConfigMap v1. Thus ConfigMaps and deployments go hand in hand.
-
-To make this work, we need to :
-
-* Version ConfigMaps whenever a change is committed to a ConfigMap
-
-* Automatically update ConfigMap versions in Deployment Specifications where ever it being referenced
-
-* Purge unused ConfigMaps periodically – Since ConfigMaps are shared resources across deployments and since each deployment may have a different revision history limits, we must consider checking all the revisions of all the deployments within the namespace to know if a ConfigMap is being used and purge accordingly.
-
-## Introducing Configurator
-Configurator is an open source solution from gopaddle that makes use of Custom Resource Definitions (CRDs) for ConfigMaps/Secrets and an operator to automate the above mentioned steps. ConfigMaps and Secrets are now defined as CustomConfigMaps and CustomSecrets which are custom resources constantly monitored by the Configurator.
-
-## How it solves the problem
-
-When a new CustomConfigMap or a CustomSecret resource is created, it generates a ConfigMap or a Secret with a postfix. This ConfigMap along with the post fix need to be added to the deployments/statefulsets initially.
-
-From then on, if any change to the CustomConfigMap or CustomSecret is detected, configurator automatically updates all the deployments/statefulsets referencing the specific ConfigMap/Secret with a postfix. Configurator heavily depends on the configMapName in the CustomConfigMap and the labels in the deployment/statefulset specifications.
-
-![How it works](https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configurator-how-it-works.png?resize=1024%2C888&ssl=1)
 
 In the above example you can see that the example-customConfigMap.yaml creates a CustomConfigMap with the configMapName as testconfig. As soon as the CustomConfigMap is created, it automatically creates a ConfigMap testconfig-sn8ya. We need to manually add this ConfigMapName testconfig and the postfix sn8ya in the deployment’s metadata.labels as testconfig: sn8ya and also use the ConfigMapName testconfig-sn8ya in the volumes section.
 
