@@ -11,6 +11,7 @@ ConfigMaps are Kubernetes resources that are used to store application configura
 * Replaces all files within the mount path : Since ConfigMaps are mounted inside the container on a given mount path, any existing files and folders within the container will not be available.
 
 Here is an example of how ConfigMaps are defined and referenced inside a deployment specification.
+
 [Example of defining and using ConfigMaps inside deployment specifications](https://i1.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configmaps.png?resize=1024%2C478&ssl=1)
 
 ## Hidden challenges of ConfigMaps
@@ -18,7 +19,9 @@ Some of the challenges with ConfigMaps are realized as soon as they are mounted 
 
 1. **Can’t execute files in ConfigMaps :** Starting from K8s 1.9.6, ConfigMaps get mounted as read-only files by default. Hence you may not be able to execute or run these files. Say, if you are planning on executing these files as container EntryPoint or CMD ARGs, then container may crash during startup as it cannot execute these read-only files. If you have recently upgraded the cluster version, then your deployments may break due this. Please check this K8s issue for information on how to configure ReadOnlyAPIDataVolumes to mount ConfigMaps as ReadWrite files.
 Deployments & ConfigMaps are loosely coupled, ie., they follow different lifecycle, but updating the contents of a ConfigMap automatically reflects inside the Pods. More often, applications running inside the containers need a restart to pick the new changes. But, applications are clueless of the changes. These changes are noticed during a scale up/down or a Pod restart event when the application inside the container gets restarted.
+
 2. **No Versioning/No Rollbacks of ConfigMaps:** ie when deployments are rolled back, it does not roll back the contents of the ConfigMaps.
+
 The last two issues are the resultant of the mutable nature of ConfigMaps.
 
 ## ConfigMaps are mutable
@@ -30,7 +33,9 @@ In the above example, when the contents of the ConfigMap version 1 is updated, i
 
 To make this work, we need to :
 * Version ConfigMaps whenever a change is committed to a ConfigMap
+
 * Automatically update ConfigMap versions in Deployment Specifications where ever it being referenced
+
 * Purge unused ConfigMaps periodically – Since ConfigMaps are shared resources across deployments and since each deployment may have a different revision history limits, we must consider checking all the revisions of all the deployments within the namespace to know if a ConfigMap is being used and purge accordingly.
 
 ## Introducing Configurator
@@ -41,17 +46,15 @@ Configurator is an open source solution from gopaddle that makes use of Custom R
 When a new CustomConfigMap or a CustomSecret resource is created, it generates a ConfigMap or a Secret with a postfix. This ConfigMap along with the post fix need to be added to the deployments/statefulsets initially.
 
 From then on, if any change to the CustomConfigMap or CustomSecret is detected, configurator automatically updates all the deployments/statefulsets referencing the specific ConfigMap/Secret with a postfix. Configurator heavily depends on the configMapName in the CustomConfigMap and the labels in the deployment/statefulset specifications.
+
 ![How it works](https://i0.wp.com/blog.gopaddle.io/wp-content/uploads/2021/03/configurator-how-it-works.png?resize=2048%2C888&ssl=1)
 
 In the above example you can see that the example-customConfigMap.yaml creates a CustomConfigMap with the configMapName as testconfig. As soon as the CustomConfigMap is created, it automatically creates a ConfigMap testconfig-sn8ya. We need to manually add this ConfigMapName testconfig and the postfix sn8ya in the deployment’s metadata.labels as testconfig: sn8ya and also use the ConfigMapName testconfig-sn8ya in the volumes section.
 
 From now on, user does not have to manage ConfigMaps directly.
 
-***
 
-### Any change required in the ConfigMap or Secret needs to be done through the CustomConfigMap or CustomSecret.
-
-***
+> Any change required in the ConfigMap or Secret needs to be done through the CustomConfigMap or CustomSecret.
 
 When the CustomConfigMap is updated with the new content in the data section, it automatically generates a new ConfigMap testconfig-10jov and updates the deployment with the new ConfigMap name under the volumes and the metadata.label section.
 
@@ -61,16 +64,19 @@ Configurator purges unused ConfigMaps and Secret every 5 mins. It scans the repl
 
 Download run the YAML files from our repository [YAML files](https://github.com/gopaddle-io/configurator/tree/main/deploy) and install them in your cluster.
 
-`kubectl apply -f configurator-clusterrole.yaml
+```
+kubectl apply -f configurator-clusterrole.yaml
 kubectl apply -f configurator-clusterrolebinding.yaml
 kubectl apply -f configurator-serviceaccount.yaml
-kubectl apply -f configurator-deployment.yaml`
+kubectl apply -f configurator-deployment.yaml
+```
 
 Once the configurator is deployed into the cluster, start creating CustomConfigMap or CustomSecret.
 
- example-customConfigMap.yaml
+example-customConfigMap.yaml
 
-`apiVersion: "configurator.gopaddle.io/v1alpha1"
+```yaml
+apiVersion: "configurator.gopaddle.io/v1alpha1"
 kind: CustomConfigMap
 metadata:
  name: configtest
@@ -79,21 +85,27 @@ spec:
   configMapName: testconfig
   data:
    application.properties: |
-    FOO=Bar`
+    FOO=Bar
+```
 
 Create CustomConfigMap in cluster
-`Kubectl apply -f example-customConfigMap.yaml`
+```
+Kubectl apply -f example-customConfigMap.yaml
+```
 
 List the ConfigMaps
 
-`kubectl get configMap -n test
+```
+kubectl get configMap -n test
 NAME               DATA   AGE
-testconfig-sn8ya   1      7s`
+testconfig-sn8ya   1      7s
+```
 
 Copy the ConfigMap name and add the ConfigMap name in the deployment.yaml file at the volume level and metadata label level. In metadata level split the ConfigMap name and postfix separately and add that in the label.
 
 deployment.yaml
-`apiVersion: apps/v1
+```yaml
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: busybox-deployment
@@ -124,19 +136,25 @@ spec:
       volumes:
       - name: test-config
         configMap:
-          name: testconfig-sn8ya`
+          name: testconfig-sn8ya
+```
 
 Edit the CustomConfigMap and list the ConfigMap. You can see new ConfigMap name with a postfix.
 
-`Kubectl edit ccm configtest  -n test
+```
+Kubectl edit ccm configtest  -n test
 Kubectl list cm -n test
 NAME               DATA   AGE
 testconfig-10jov   1      10s
-testconfig-sn8ya   1      111s`
+testconfig-sn8ya   1      111s
+```
 
 Now check the deployment. You can see that it is updated with new ConfigMap and metadata label.
-`kubectl get deployment busybox-deployment -n test -o yaml 
+```
+kubectl get deployment busybox-deployment -n test -o yaml
+```
 
+```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -168,6 +186,7 @@ spec:
       volumes:
       - name: test-config
         configMap:
-          name: testconfig-10jov`
+          name: testconfig-10jov
+```
 
 Give configurator a try and share your feedback with us. If you are interested in contributing to the project, you can reach out to us.
