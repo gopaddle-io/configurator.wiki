@@ -1,4 +1,3 @@
-# ![](assets/Configurator.png) 
 
 [![license](https://img.shields.io/github/license/stakater/reloader.svg?style=flat-square)](LICENSE)
 
