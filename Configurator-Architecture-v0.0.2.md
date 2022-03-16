@@ -72,4 +72,8 @@ When a user updates a deployment with a ConfigMap, it annotates the CM with the 
 
 ### User deletes a ConfigMap
 When a user deletes a CM, Kubernetes automatically deletes all the CCMs referencing the CM based on the `metadata.ownerReferences` in the CCMs.
+
 ![](https://gopaddle-marketing.s3.ap-southeast-2.amazonaws.com/configurator/delete-cm.drawio.png)
+
+### Periodic Purge
+Configurator controller creates a cron Job in Kubernetes. When the controller is deployed, a new Kubernetes job is created using the docker image defined in PURGE_JOB_IMAGE environment variable. This job purges any unused CCM version every 15 minutes. Unused CCM versions are decided based on their references across deployments and statefulsets and their revision history.
